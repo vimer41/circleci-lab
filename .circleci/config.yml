@@ -1,0 +1,53 @@
+# .circleci/config.yml
+version: 2.1
+
+commands:
+  install-dependencies:
+    description: "Install Python dependencies with pip caching"
+    steps:
+      - restore_cache:
+          keys:
+            - pip-deps-v1-{{ checksum "requirements.txt" }}
+            - pip-deps-v1-
+      - run:
+          name: Install dependencies
+          command: |
+            python -m venv venv
+            . venv/bin/activate
+            pip install --upgrade pip
+            pip install -r requirements.txt
+      - save_cache:
+          key: pip-deps-v1-{{ checksum "requirements.txt" }}
+          paths:
+            - ./venv
+
+jobs:
+  test:
+    docker:
+      - image: cimg/python:3.11
+    steps:
+      - checkout
+      - install-dependencies
+      - run:
+          name: Run tests
+          command: |
+            . venv/bin/activate
+            pytest -v
+
+  lint:
+    docker:
+      - image: cimg/python:3.11
+    steps:
+      - checkout
+      - install-dependencies
+      - run:
+          name: Check code formatting with black
+          command: |
+            . venv/bin/activate
+            black --check .
+
+workflows:
+  build-and-test:
+    jobs:
+      - test
+      - lint
